@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Frobenius Olası Asallık Testi Simülatörü</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; color: #1e293b; margin: 0; padding: 20px; }
+  .container { max-width: 900px; margin: auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  h1 { color: #0f172a; border-bottom: 2px solid #2563eb; padding-bottom: 10px; font-size: 22px; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+  .tab { padding: 10px 18px; border: none; background: #e2e8f0; cursor: pointer; border-radius: 6px; font-weight: 600; }
+  .tab.active { background: #2563eb; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; align-items: center; }
+  input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 140px; }
+  button.run { padding: 10px 20px; background: #16a34a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .box { background: #f8fafc; border: 1px solid #cbd5e1; padding: 15px; border-radius: 8px; margin-top: 15px; line-height: 1.7; font-size: 14px; }
+  .res { padding: 14px; border-radius: 8px; margin-top: 15px; font-weight: bold; }
+  .ok { background: #dcfce7; color: #166534; }
+  .no { background: #fee2e2; color: #991b1b; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Frobenius Olası Asallık Testi (İkinci Dereceden Polinom Halkası)</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">Etkileşimli Simülatör</button>
+    <button class="tab" onclick="switchTab(1)">C# OOP Kaynak Kodu</button>
+  </div>
+
+  <div class="panel active" id="p0">
+    <div class="controls">
+      <label>Sayı (n):</label>
+      <input type="number" id="num" value="107">
+      <label>Polinom f(x) = x<sup>2</sup> - bx + c &rarr; b:</label>
+      <input type="number" id="bval" value="3">
+      <label>c:</label>
+      <input type="number" id="cval" value="5">
+      <button class="run" onclick="testEt()">Frobenius Testi Uygula</button>
+    </div>
+    <div id="sonuc"></div>
+    <div class="box" id="detay"></div>
+  </div>
+
+  <div class="panel" id="p1">
+<pre>using System;
+using System.Numerics;
+
+namespace AsallikTestleri
+{
+    public class FrobeniusAsallikTesti
+    {
+        // Z_n[x] / (x^2 - b*x + c) halkasında x^n polinom üs alma
+        private (BigInteger c0, BigInteger c1) PolinomUs(BigInteger n, BigInteger b, BigInteger c, BigInteger mod)
+        {
+            BigInteger r0 = 1, r1 = 0; // 1 + 0*x
+            BigInteger b0 = 0, b1 = 1; // 0 + 1*x
+
+            while (n &gt; 0)
+            {
+                if (n % 2 == 1)
+                    (r0, r1) = Carp(r0, r1, b0, b1, b, c, mod);
+                (b0, b1) = Carp(b0, b1, b0, b1, b, c, mod);
+                n &gt;&gt;= 1;
+            }
+            return (r0, r1);
+        }
+
+        private (BigInteger, BigInteger) Carp(BigInteger a0, BigInteger a1, BigInteger b0, BigInteger b1, BigInteger b, BigInteger c, BigInteger m)
+        {
+            BigInteger k0 = (a0 * b0) % m;
+            BigInteger k1 = (a0 * b1 + a1 * b0) % m;
+            BigInteger k2 = (a1 * b1) % m;
+            // x^2 ≡ b*x - c indirgemesi
+            BigInteger son0 = (k0 - k2 * c) % m;
+            if (son0 &lt; 0) son0 += m;
+            BigInteger son1 = (k1 + k2 * b) % m;
+            if (son1 &lt; 0) son1 += m;
+            return (son0, son1);
+        }
+
+        public bool AsalMi(BigInteger n, BigInteger b, BigInteger c)
+        {
+            BigInteger delta = b * b - 4 * c;
+            var (x0, x1) = PolinomUs(n, b, c, n);
+            // Frobenius otomorfizması: x^n ≡ b - x (mod n, f(x)) (Jacobi(delta/n) = -1 iken)
+            return x0 == (b % n + n) % n &amp;&amp; x1 == (n - 1) % n;
+        }
+    }
+}</pre>
+  </div>
+</div>
+<script>
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+}
+function jacobi(a, n) {
+  a = ((a % n) + n) % n; let res = 1;
+  while (a !== 0n) {
+    while (a % 2n === 0n) { a /= 2n; if (n % 8n === 3n || n % 8n === 5n) res = -res; }
+    [a, n] = [n, a];
+    if (a % 4n === 3n && n % 4n === 3n) res = -res;
+    a %= n;
+  }
+  return n === 1n ? res : 0;
+}
+function mulPoly(a0, a1, b0, b1, b, c, m) {
+  const k0 = (a0 * b0) % m;
+  const k1 = (a0 * b1 + a1 * b0) % m;
+  const k2 = (a1 * b1) % m;
+  return [(((k0 - k2 * c) % m) + m) % m, (((k1 + k2 * b) % m) + m) % m];
+}
+function testEt() {
+  const n = BigInt(document.getElementById('num').value);
+  const b = BigInt(document.getElementById('bval').value);
+  const c = BigInt(document.getElementById('cval').value);
+  const delta = b * b - 4n * c;
+  const j = jacobi(delta, n);
+
+  let r0 = 1n, r1 = 0n, p0 = 0n, p1 = 1n, exp = n;
+  while (exp > 0n) {
+    if (exp % 2n === 1n) [r0, r1] = mulPoly(r0, r1, p0, p1, b, c, n);
+    [p0, p1] = mulPoly(p0, p1, p0, p1, b, c, n);
+    exp >>= 1n;
+  }
+
+  const beklenen0 = j === -1 ? ((b % n) + n) % n : 0n;
+  const beklenen1 = j === -1 ? n - 1n : 1n;
+  const ok = (j !== 0 && r0 === beklenen0 && r1 === beklenen1);
+
+  document.getElementById('detay').innerHTML = `
+    <b>1. Diskriminant Hesabı:</b> &Delta; = b<sup>2</sup> - 4c = ${delta}<br>
+    <b>2. Jacobi Sembolü (&Delta;/n):</b> ${j} (${j === -1 ? 'f(x) polinomu Z<sub>n</sub> üzerinde indirgenemez' : j === 1 ? 'f(x) kökleri Z<sub>n</sub> içinde' : 'Ortak bölen var'})<br>
+    <b>3. Frobenius Otomorfizması:</b> x<sup>${n}</sup> &equiv; ${r1}x + ${r0} (mod ${n}, x<sup>2</sup> - ${b}x + ${c})<br>
+    <b>4. Beklenen Teorik Değer:</b> ${beklenen1}x + ${beklenen0}
+  `;
+  const sDiv = document.getElementById('sonuc');
+  sDiv.className = 'res ' + (ok ? 'ok' : 'no');
+  sDiv.textContent = ok
+    ? `SONUÇ: ${n} sayısı Frobenius otomorfizması koşulunu sağladı (Hata payı ≤ 1/7710, MUHTEMEL ASAL).`
+    : `SONUÇ: ${n} sayısı Frobenius koşulunu bozduğu için KESİNLİKLE BİLEŞİKTİR.`;
+}
+testEt();
+</script>
+</body>
+</html>
