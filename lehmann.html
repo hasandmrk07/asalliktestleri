@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Lehmann Olası Asallık Testi Simülatörü</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; color: #1e293b; margin: 0; padding: 20px; }
+  .container { max-width: 900px; margin: auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  h1 { color: #0f172a; border-bottom: 2px solid #2563eb; padding-bottom: 10px; font-size: 22px; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+  .tab { padding: 10px 18px; border: none; background: #e2e8f0; cursor: pointer; border-radius: 6px; font-weight: 600; }
+  .tab.active { background: #2563eb; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; align-items: center; }
+  input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 150px; }
+  button.run { padding: 10px 20px; background: #16a34a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+  th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; font-size: 14px; }
+  th { background: #f1f5f9; }
+  .res { padding: 14px; border-radius: 8px; margin-top: 15px; font-weight: bold; }
+  .ok { background: #dcfce7; color: #166534; }
+  .no { background: #fee2e2; color: #991b1b; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Lehmann Olası Asallık Testi Simülatörü (a<sup>(n-1)/2</sup> &equiv; &plusmn;1 mod n)</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">Etkileşimli Simülatör</button>
+    <button class="tab" onclick="switchTab(1)">C# OOP Kaynak Kodu</button>
+  </div>
+
+  <div class="panel active" id="p0">
+    <div class="controls">
+      <label>Tek Sayı (n):</label>
+      <input type="number" id="num" value="101">
+      <label>Deneme Sayısı (t):</label>
+      <input type="number" id="trials" value="10" min="1" max="50">
+      <button class="run" onclick="testEt()">Lehmann Testini Çalıştır</button>
+    </div>
+    <div id="sonuc"></div>
+    <table>
+      <thead><tr><th>Deneme</th><th>Rastgele Taban (a)</th><th>a<sup>(n-1)/2</sup> mod n</th><th>Değerlendirme</th></tr></thead>
+      <tbody id="tablo"></tbody>
+    </table>
+  </div>
+
+  <div class="panel" id="p1">
+<pre>using System;
+using System.Numerics;
+
+namespace AsallikTestleri
+{
+    public class LehmannAsallikTesti
+    {
+        private readonly Random _rnd = new Random();
+
+        public bool AsalMi(BigInteger n, int denemeSayisi)
+        {
+            if (n &lt; 2) return false;
+            if (n == 2) return true;
+            if (n % 2 == 0) return false;
+
+            BigInteger us = (n - 1) / 2;
+            bool eksiBirGoruldu = false;
+
+            for (int i = 0; i &lt; denemeSayisi; i++)
+            {
+                BigInteger a = _rnd.Next(2, (int)BigInteger.Min(n - 1, int.MaxValue));
+                BigInteger sonuc = BigInteger.ModPow(a, us, n);
+
+                if (sonuc != 1 &amp;&amp; sonuc != n - 1)
+                    return false; // Kesinlikle bileşik
+
+                if (sonuc == n - 1)
+                    eksiBirGoruldu = true;
+            }
+            return eksiBirGoruldu; // Hata olasılığı &lt;= 1 / 2^t
+        }
+    }
+
+    class Program
+    {
+        static void Main()
+        {
+            var lehmann = new LehmannAsallikTesti();
+            Console.WriteLine("101 asal mı?: " + lehmann.AsalMi(101, 15));
+        }
+    }
+}</pre>
+  </div>
+</div>
+<script>
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+}
+function modPow(b, e, m) {
+  let r = 1n; b %= m;
+  while (e > 0n) { if (e % 2n === 1n) r = (r * b) % m; e >>= 1n; b = (b * b) % m; }
+  return r;
+}
+function testEt() {
+  const n = BigInt(document.getElementById('num').value);
+  const t = parseInt(document.getElementById('trials').value);
+  const tbody = document.getElementById('tablo');
+  const sDiv = document.getElementById('sonuc');
+  tbody.innerHTML = '';
+
+  if (n < 3n || n % 2n === 0n) {
+    sDiv.className = 'res no';
+    sDiv.textContent = `Lütfen 2'den büyük bir tek sayı giriniz.`;
+    return;
+  }
+  const exp = (n - 1n) / 2n;
+  let bilesik = false, minusOne = false;
+
+  for (let i = 1; i <= t; i++) {
+    const a = BigInt(Math.floor(Math.random() * Number(n - 2n)) + 2);
+    const val = modPow(a, exp, n);
+    let msg = '';
+    if (val === 1n) msg = '+1 (Koşulu sağladı)';
+    else if (val === n - 1n) { msg = '-1 (Koşulu sağladı)'; minusOne = true; }
+    else { msg = '±1 değil → KESİN BİLEŞİK'; bilesik = true; }
+    tbody.innerHTML += `<tr><td>${i}</td><td>${a}</td><td>${val === n - 1n ? '-1 (' + val + ')' : val}</td><td>${msg}</td></tr>`;
+    if (bilesik) break;
+  }
+  sDiv.className = 'res ' + (!bilesik && minusOne ? 'ok' : 'no');
+  if (bilesik) sDiv.textContent = `SONUÇ: ${n} sayısı KESİNLİKLE BİLEŞİKTİR.`;
+  else if (!minusOne) sDiv.textContent = `SONUÇ: Hiç -1 elde edilmedi; sayı muhtemelen bileşiktir.`;
+  else sDiv.innerHTML = `SONUÇ: ${n} sayısı <b>1 - 2<sup>-${t}</sup></b> olasılıkla ASALDIR.`;
+}
+testEt();
+</script>
+</body>
+</html>
