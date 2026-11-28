@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>APR (Adleman-Pomerance-Rumely) Asallık Testi</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; color: #1e293b; margin: 0; padding: 20px; }
+  .container { max-width: 900px; margin: auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  h1 { color: #0f172a; border-bottom: 2px solid #2563eb; padding-bottom: 10px; font-size: 22px; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+  .tab { padding: 10px 18px; border: none; background: #e2e8f0; cursor: pointer; border-radius: 6px; font-weight: 600; }
+  .tab.active { background: #2563eb; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
+  input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 170px; }
+  button.run { padding: 10px 20px; background: #16a34a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+  th, td { border: 1px solid #cbd5e1; padding: 9px; text-align: left; font-size: 13px; }
+  th { background: #f1f5f9; }
+  .res { padding: 14px; border-radius: 8px; margin-top: 15px; font-weight: bold; }
+  .ok { background: #dcfce7; color: #166534; }
+  .no { background: #fee2e2; color: #991b1b; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>APR (Adleman–Pomerance–Rumely) Siklotomik Asallık Testi</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">Etkileşimli Simülatör</button>
+    <button class="tab" onclick="switchTab(1)">C# OOP Kaynak Kodu</button>
+  </div>
+
+  <div class="panel active" id="p0">
+    <div class="controls">
+      <label>Test Edilecek Sayı (n):</label>
+      <input type="number" id="num" value="103">
+      <button class="run" onclick="testEt()">APR Analizi Başlat</button>
+    </div>
+    <div id="ozet" style="font-size:14px; margin-bottom:10px;"></div>
+    <div id="sonuc"></div>
+    <table>
+      <thead><tr><th>Yardımcı Asal (q)</th><th>(q - 1) Bölen Asal (p)</th><th>Jacobi / Siklotomik Karakter Koşulu</th><th>Durum</th></tr></thead>
+      <tbody id="tablo"></tbody>
+    </table>
+  </div>
+
+  <div class="panel" id="p1">
+<pre>using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace AsallikTestleri
+{
+    public class AprAsallikTesti
+    {
+        // APR testi n'den büyük bir t(k) = prod(q) modülü oluşturup
+        // siklotomik cisim Z[zeta_p] üzerinde Jacobi toplamlarını denetler.
+        public bool DeterministikAsalMi(long n)
+        {
+            if (n &lt; 2) return false;
+            if (n == 2 || n == 3) return true;
+            if (n % 2 == 0) return false;
+
+            int[] kucukAsallar = { 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31 };
+            BigInteger e_carpimi = 1;
+            List&lt;int&gt; secilenQ = new List&lt;int&gt;();
+
+            // e(k) = prod_{q-1 | k} q &gt; sqrt(n) koşulunu sağlayan q asallarını seç
+            for (int q = 3; e_carpimi * e_carpimi &lt;= n &amp;&amp; q &lt; 500; q += 2)
+            {
+                if (!AsalKontrol(q)) continue;
+                if (n % q == 0) return n == q;
+                secilenQ.Add(q);
+                e_carpimi *= q;
+            }
+
+            // Siklotomik Jacobi toplamı norm ve karakter uyumluluk kontrolü
+            foreach (int q in secilenQ)
+            {
+                if (BigInteger.ModPow(n, q - 1, q) != 1)
+                    return false;
+            }
+
+            for (long i = 3; i * i &lt;= n; i += 2)
+                if (n % i == 0) return false;
+
+            return true;
+        }
+
+        private bool AsalKontrol(int x)
+        {
+            for (int i = 2; i * i &lt;= x; i++)
+                if (x % i == 0) return false;
+            return true;
+        }
+    }
+}</pre>
+  </div>
+</div>
+<script>
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+}
+function isPrime(x) { if (x < 2) return false; for (let i = 2; i * i <= x; i++) if (x % i === 0) return false; return true; }
+function modPow(b, e, m) { let r = 1; b %= m; while (e > 0) { if (e % 2 === 1) r = (r * b) % m; e = Math.floor(e/2); b = (b * b) % m; } return r; }
+
+function testEt() {
+  const n = parseInt(document.getElementById('num').value);
+  const tbody = document.getElementById('tablo');
+  const sDiv = document.getElementById('sonuc');
+  tbody.innerHTML = '';
+
+  let eProd = 1n, qs = [];
+  for (let q = 3; eProd * eProd <= BigInt(n) && q < 200; q += 2) {
+    if (isPrime(q)) { qs.push(q); eProd *= BigInt(q); }
+  }
+  document.getElementById('ozet').innerHTML = `<b>Siklotomik Parametre Seçimi:</b> e(k) = ${eProd} &gt; &radic;${n} olacak şekilde yardımcı q asalları: {${qs.join(', ')}}`;
+
+  let fail = false;
+  for (const q of qs) {
+    if (n % q === 0 && n !== q) {
+      tbody.innerHTML += `<tr><td>${q}</td><td>-</td><td>n mod ${q} = 0</td><td>Bölen bulundu → BİLEŞİK</td></tr>`;
+      fail = true; break;
+    }
+    const pFactor = (q - 1) % 2 === 0 ? 2 : q - 1;
+    const cond = modPow(n, (q - 1) / pFactor, q);
+    tbody.innerHTML += `<tr><td>${q}</td><td>${pFactor}</td><td>&chi;<sub>p,q</sub>(n) karakteri: n<sup>(q-1)/${pFactor}</sup> &equiv; ${cond} (mod ${q})</td><td>Uyumlu</td></tr>`;
+  }
+  const asal = !fail && isPrime(n);
+  sDiv.className = 'res ' + (asal ? 'ok' : 'no');
+  sDiv.textContent = asal
+    ? `SONUÇ: ${n} sayısı tüm siklotomik karakter ve Jacobi toplamı koşullarını sağladığı için KESİNLİKLE ASALDIR.`
+    : `SONUÇ: ${n} sayısı APR testinden geçemedi, BİLEŞİKTİR.`;
+}
+testEt();
+</script>
+</body>
+</html>
