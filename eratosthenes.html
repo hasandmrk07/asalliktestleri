@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Eratosthenes Kalburu Simülatörü</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; color: #1e293b; margin: 0; padding: 20px; }
+  .container { max-width: 950px; margin: auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  h1 { color: #0f172a; border-bottom: 2px solid #2563eb; padding-bottom: 10px; font-size: 22px; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+  .tab { padding: 10px 18px; border: none; background: #e2e8f0; cursor: pointer; border-radius: 6px; font-weight: 600; }
+  .tab.active { background: #2563eb; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+  input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 150px; font-size: 15px; }
+  button.run { padding: 10px 20px; background: #16a34a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; margin-top: 15px; }
+  .cell { padding: 8px 4px; text-align: center; border-radius: 5px; font-weight: bold; font-size: 13px; border: 1px solid #cbd5e1; }
+  .prime { background: #dcfce7; color: #166534; border-color: #22c55e; }
+  .comp { background: #fee2e2; color: #991b1b; text-decoration: line-through; opacity: 0.7; }
+  .one { background: #f1f5f9; color: #64748b; }
+  .log { background: #f8fafc; border-left: 4px solid #2563eb; padding: 12px; margin-top: 15px; font-size: 14px; line-height: 1.6; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Eratosthenes Kalburu (Sieve of Eratosthenes) Simülatörü</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">Etkileşimli Simülatör</button>
+    <button class="tab" onclick="switchTab(1)">C# OOP Kaynak Kodu</button>
+  </div>
+
+  <div class="panel active" id="p0">
+    <div class="controls">
+      <label>Üst Sınır (N &le; 500):</label>
+      <input type="number" id="limit" value="100" min="2" max="500">
+      <button class="run" onclick="calistir()">Eleme İşlemini Başlat</button>
+    </div>
+    <div class="log" id="adimlar"></div>
+    <div class="grid" id="izgara"></div>
+  </div>
+
+  <div class="panel" id="p1">
+<pre>using System;
+using System.Collections.Generic;
+
+namespace AsallikTestleri
+{
+    public class EratosthenesKalburu
+    {
+        public int UstSinir { get; private set; }
+
+        public EratosthenesKalburu(int ustSinir)
+        {
+            if (ustSinir &lt; 2) throw new ArgumentException("Sınır en az 2 olmalıdır.");
+            UstSinir = ustSinir;
+        }
+
+        public List&lt;int&gt; AsallariBul()
+        {
+            bool[] asalMi = new bool[UstSinir + 1];
+            for (int i = 2; i &lt;= UstSinir; i++) asalMi[i] = true;
+
+            for (int p = 2; p * p &lt;= UstSinir; p++)
+            {
+                if (asalMi[p])
+                {
+                    for (int kat = p * p; kat &lt;= UstSinir; kat += p)
+                        asalMi[kat] = false;
+                }
+            }
+
+            List&lt;int&gt; asallar = new List&lt;int&gt;();
+            for (int i = 2; i &lt;= UstSinir; i++)
+                if (asalMi[i]) asallar.Add(i);
+
+            return asallar;
+        }
+    }
+
+    class Program
+    {
+        static void Main()
+        {
+            var kalbur = new EratosthenesKalburu(100);
+            var sonuc = kalbur.AsallariBul();
+            Console.WriteLine($"2-{kalbur.UstSinir} arası asal sayısı: {sonuc.Count}");
+            Console.WriteLine(string.Join(", ", sonuc));
+        }
+    }
+}</pre>
+  </div>
+</div>
+<script>
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+}
+function calistir() {
+  const n = Math.min(500, Math.max(2, parseInt(document.getElementById('limit').value) || 100));
+  const isPrime = new Array(n + 1).fill(true);
+  isPrime[0] = isPrime[1] = false;
+  let logs = [`<b>1. Adım:</b> 2 ile ${n} arasındaki tüm sayılar listelendi. Sınır &radic;${n} &approx; ${Math.floor(Math.sqrt(n))} değerine kadar olan asalların katları elenecek.`];
+
+  for (let p = 2; p * p <= n; p++) {
+    if (isPrime[p]) {
+      let elenen = [];
+      for (let i = p * p; i <= n; i += p) {
+        if (isPrime[i]) elenen.push(i);
+        isPrime[i] = false;
+      }
+      logs.push(`<b>p = ${p} asal:</b> ${p}&sup2; = ${p*p} değerinden başlayarak katları elendi (${elenen.slice(0,8).join(', ')}${elenen.length > 8 ? '...' : ''}).`);
+    }
+  }
+  const asallar = [];
+  const grid = document.getElementById('izgara');
+  grid.innerHTML = '';
+  for (let i = 1; i <= n; i++) {
+    const div = document.createElement('div');
+    div.textContent = i;
+    if (i === 1) div.className = 'cell one';
+    else if (isPrime[i]) { div.className = 'cell prime'; asallar.push(i); }
+    else div.className = 'cell comp';
+    grid.appendChild(div);
+  }
+  logs.push(`<b>Sonuç:</b> Toplam <b>${asallar.length}</b> adet asal sayı bulundu: ${asallar.join(', ')}`);
+  document.getElementById('adimlar').innerHTML = logs.join('<br>');
+}
+calistir();
+</script>
+</body>
+</html>
