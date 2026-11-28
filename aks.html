@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>AKS (Agrawal-Kayal-Saxena) Asallık Testi Simülatörü</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; color: #1e293b; margin: 0; padding: 20px; }
+  .container { max-width: 900px; margin: auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  h1 { color: #0f172a; border-bottom: 2px solid #2563eb; padding-bottom: 10px; font-size: 22px; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+  .tab { padding: 10px 18px; border: none; background: #e2e8f0; cursor: pointer; border-radius: 6px; font-weight: 600; }
+  .tab.active { background: #2563eb; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
+  input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 150px; }
+  button.run { padding: 10px 20px; background: #16a34a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  .step-box { background: #f8fafc; border-left: 4px solid #2563eb; padding: 12px; margin-top: 10px; font-size: 14px; line-height: 1.6; }
+  .res { padding: 14px; border-radius: 8px; margin-top: 15px; font-weight: bold; }
+  .ok { background: #dcfce7; color: #166534; }
+  .no { background: #fee2e2; color: #991b1b; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AKS Asallık Testi Simülatörü ((x + a)<sup>n</sup> &equiv; x<sup>n</sup> + a mod (x<sup>r</sup> - 1, n))</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">Etkileşimli Simülatör</button>
+    <button class="tab" onclick="switchTab(1)">C# OOP Kaynak Kodu</button>
+  </div>
+
+  <div class="panel active" id="p0">
+    <div class="controls">
+      <label>Test Edilecek Sayı (n &le; 200):</label>
+      <input type="number" id="num" value="31" min="2" max="200">
+      <button class="run" onclick="testEt()">AKS Algoritmasını Çalıştır</button>
+    </div>
+    <div id="sonuc"></div>
+    <div id="adimlar"></div>
+  </div>
+
+  <div class="panel" id="p1">
+<pre>using System;
+using System.Numerics;
+
+namespace AsallikTestleri
+{
+    public class AksAsallikTesti
+    {
+        public bool DeterministikAsalMi(int n)
+        {
+            if (n &lt; 2) return false;
+
+            // Adım 1: Tam kuvvet kontrolü (n = a^b)
+            for (int b = 2; b &lt;= Math.Log2(n); b++)
+            {
+                int a = (int)Math.Round(Math.Pow(n, 1.0 / b));
+                if (BigInteger.Pow(a, b) == n) return false;
+            }
+
+            // Adım 2: o_r(n) &gt; (log2(n))^2 koşulunu sağlayan en küçük r
+            double log2Kare = Math.Pow(Math.Log2(n), 2);
+            int r = 2;
+            while (true)
+            {
+                if (BigInteger.GreatestCommonDivisor(n, r) == 1 &amp;&amp; CarpimsalMertebe(n, r) &gt; log2Kare)
+                    break;
+                r++;
+            }
+
+            // Adım 3: 1 &lt; obeb(a, n) &lt; n kontrolü
+            for (int a = 2; a &lt;= r; a++)
+            {
+                BigInteger g = BigInteger.GreatestCommonDivisor(a, n);
+                if (g &gt; 1 &amp;&amp; g &lt; n) return false;
+            }
+
+            // Adım 4: n &lt;= r ise asal
+            if (n &lt;= r) return true;
+
+            // Adım 5: Polinom kongrüans kontrolü: (x + a)^n ≡ x^n + a (mod x^r - 1, n)
+            int sinir = (int)Math.Floor(Math.Sqrt(EulerPhi(r)) * Math.Log2(n));
+            for (int a = 1; a &lt;= sinir; a++)
+            {
+                if (!PolinomKongruansKontrol(a, n, r))
+                    return false;
+            }
+            return true;
+        }
+
+        private int CarpimsalMertebe(int n, int r)
+        {
+            int k = 1, val = n % r;
+            while (val != 1) { val = (val * n) % r; k++; }
+            return k;
+        }
+
+        private int EulerPhi(int r)
+        {
+            int c = 0;
+            for (int i = 1; i &lt;= r; i++)
+                if (BigInteger.GreatestCommonDivisor(i, r) == 1) c++;
+            return c;
+        }
+
+        private bool PolinomKongruansKontrol(int a, int n, int r)
+        {
+            long[] res = new long[r]; res[0] = 1;
+            long[] basePoly = new long[r]; basePoly[0] = a % n; basePoly[1 % r] = 1;
+            int exp = n;
+            while (exp &gt; 0)
+            {
+                if ((exp &amp; 1) == 1) res = PolinomCarp(res, basePoly, n, r);
+                basePoly = PolinomCarp(basePoly, basePoly, n, r);
+                exp &gt;&gt;= 1;
+            }
+            long[] hedef = new long[r];
+            hedef[n % r] = (hedef[n % r] + 1) % n;
+            hedef[0] = (hedef[0] + a) % n;
+            for (int i = 0; i &lt; r; i++) if (res[i] != hedef[i]) return false;
+            return true;
+        }
+
+        private long[] PolinomCarp(long[] p1, long[] p2, int mod, int r)
+        {
+            long[] c = new long[r];
+            for (int i = 0; i &lt; r; i++)
+                for (int j = 0; j &lt; r; j++)
+                    c[(i + j) % r] = (c[(i + j) % r] + p1[i] * p2[j]) % mod;
+            return c;
+        }
+    }
+}</pre>
+  </div>
+</div>
+<script>
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+}
+function gcd(a, b) { while (b !== 0) [a, b] = [b, a % b]; return a; }
+function multOrder(n, r) { let k = 1, v = n % r; while (v !== 1) { v = (v * n) % r; k++; } return k; }
+function phi(r) { let c = 0; for (let i = 1; i <= r; i++) if (gcd(i, r) === 1) c++; return c; }
+function polyMul(p1, p2, mod, r) {
+  const c = new Array(r).fill(0);
+  for (let i = 0; i < r; i++) for (let j = 0; j < r; j++) c[(i + j) % r] = (c[(i + j) % r] + p1[i] * p2[j]) % mod;
+  return c;
+}
+
+function testEt() {
+  const n = Math.min(200, Math.max(2, parseInt(document.getElementById('num').value) || 31));
+  const out = document.getElementById('adimlar');
+  const sDiv = document.getElementById('sonuc');
+  let html = '';
+
+  // Adım 1
+  for (let b = 2; b <= Math.log2(n); b++) {
+    const a = Math.round(Math.pow(n, 1 / b));
+    if (Math.pow(a, b) === n) {
+      out.innerHTML = `<div class="step-box"><b>Adım 1 (Tam Kuvvet Kontrolü):</b> n = ${a}<sup>${b}</sup> tam kuvvet olduğu için elendi.</div>`;
+      sDiv.className = 'res no'; sDiv.textContent = `SONUÇ: ${n} bileşiktir.`; return;
+    }
+  }
+  html += `<div class="step-box"><b>Adım 1:</b> n = ${n} herhangi bir a<sup>b</sup> (b &gt; 1) tam kuvveti değildir.</div>`;
+
+  // Adım 2
+  const limitLog = Math.pow(Math.log2(n), 2);
+  let r = 2;
+  while (true) {
+    if (gcd(n, r) === 1 && multOrder(n, r) > limitLog) break;
+    r++;
+  }
+  html += `<div class="step-box"><b>Adım 2 (Mertebe Arama):</b> &lfloor;log<sub>2</sub>(${n})&rfloor;<sup>2</sup> = ${limitLog.toFixed(2)} değerini aşan en küçük çarpımsal mertebe için <b>r = ${r}</b> (o<sub>${r}</sub>(${n}) = ${multOrder(n, r)}) bulundu.</div>`;
+
+  // Adım 3
+  for (let a = 2; a <= r; a++) {
+    const g = gcd(a, n);
+    if (g > 1 && g < n) {
+      out.innerHTML = html + `<div class="step-box"><b>Adım 3:</b> obeb(${a}, ${n}) = ${g} ortak böleni bulundu.</div>`;
+      sDiv.className = 'res no'; sDiv.textContent = `SONUÇ: ${n} bileşiktir.`; return;
+    }
+  }
+  html += `<div class="step-box"><b>Adım 3:</b> 1 &lt; a &le; ${r} aralığında n ile ortak bölen bulunmadı.</div>`;
+
+  // Adım 4
+  if (n <= r) {
+    out.innerHTML = html + `<div class="step-box"><b>Adım 4:</b> n = ${n} &le; r = ${r} koşulu sağlandığından doğrudan asal ilan edildi.</div>`;
+    sDiv.className = 'res ok'; sDiv.textContent = `SONUÇ: ${n} DETERMINİSTİK OLARAK ASALDIR.`; return;
+  }
+
+  // Adım 5
+  const bound = Math.floor(Math.sqrt(phi(r)) * Math.log2(n));
+  for (let a = 1; a <= bound; a++) {
+    let res = new Array(r).fill(0); res[0] = 1;
+    let base = new Array(r).fill(0); base[0] = a % n; base[1 % r] = 1;
+    let exp = n;
+    while (exp > 0) {
+      if (exp % 2 === 1) res = polyMul(res, base, n, r);
+      base = polyMul(base, base, n, r);
+      exp = Math.floor(exp / 2);
+    }
+    const target = new Array(r).fill(0);
+    target[n % r] = (target[n % r] + 1) % n;
+    target[0] = (target[0] + a) % n;
+    if (res.some((v, idx) => v !== target[idx])) {
+      out.innerHTML = html + `<div class="step-box"><b>Adım 5 (Polinom Kongrüansı):</b> a = ${a} için (x + ${a})<sup>${n}</sup> &ne; x<sup>${n}</sup> + ${a} (mod x<sup>${r}</sup> - 1, ${n}) bozuldu!</div>`;
+      sDiv.className = 'res no'; sDiv.textContent = `SONUÇ: ${n} AKS polinom testinden geçemedi, BİLEŞİKTİR.`; return;
+    }
+  }
+  html += `<div class="step-box"><b>Adım 5 (Polinom Kongrüansı):</b> 1 &le; a &le; ${bound} aralığındaki tüm a değerleri için (x + a)<sup>${n}</sup> &equiv; x<sup>${n}</sup> + a (mod x<sup>${r}</sup> - 1, ${n}) denkliği doğrulandı.</div>`;
+  out.innerHTML = html;
+  sDiv.className = 'res ok';
+  sDiv.textContent = `SONUÇ: ${n} sayısı koşulsuz ve deterministik olarak KESİNLİKLE ASALDIR.`;
+}
+testEt();
+</script>
+</body>
+</html>
