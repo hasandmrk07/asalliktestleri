@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Lucas-Lehmer Asallık Testi Simülatörü</title>
+<style>
+  body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; color: #1e293b; margin: 0; padding: 20px; }
+  .container { max-width: 900px; margin: auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+  h1 { color: #0f172a; border-bottom: 2px solid #2563eb; padding-bottom: 10px; font-size: 22px; }
+  .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+  .tab { padding: 10px 18px; border: none; background: #e2e8f0; cursor: pointer; border-radius: 6px; font-weight: 600; }
+  .tab.active { background: #2563eb; color: #fff; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls { display: flex; gap: 10px; margin-bottom: 15px; align-items: center; }
+  input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 140px; }
+  button.run { padding: 10px 20px; background: #16a34a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+  th, td { border: 1px solid #cbd5e1; padding: 9px; text-align: left; font-size: 13px; word-break: break-all; }
+  th { background: #f1f5f9; }
+  .res { padding: 14px; border-radius: 8px; margin-top: 15px; font-weight: bold; }
+  .ok { background: #dcfce7; color: #166534; }
+  .no { background: #fee2e2; color: #991b1b; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Lucas-Lehmer Mersenne Asallık Testi (M<sub>p</sub> = 2<sup>p</sup> - 1)</h1>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">Etkileşimli Simülatör</button>
+    <button class="tab" onclick="switchTab(1)">C# OOP Kaynak Kodu</button>
+  </div>
+
+  <div class="panel active" id="p0">
+    <div class="controls">
+      <label>Asal Üs (p):</label>
+      <input type="number" id="pval" value="7" min="2" max="127">
+      <button class="run" onclick="testEt()">M<sub>p</sub> Testini Çalıştır</button>
+    </div>
+    <div id="sonuc"></div>
+    <table>
+      <thead><tr><th>Adım (i)</th><th>İterasyon Formülü: s<sub>i</sub> = (s<sub>i-1</sub><sup>2</sup> - 2) mod M<sub>p</sub></th><th>s<sub>i</sub> Değeri</th></tr></thead>
+      <tbody id="tablo"></tbody>
+    </table>
+  </div>
+
+  <div class="panel" id="p1">
+<pre>using System;
+using System.Numerics;
+
+namespace AsallikTestleri
+{
+    public class LucasLehmerTesti
+    {
+        public bool MersenneAsalMi(int p)
+        {
+            if (p == 2) return true;
+            if (p &lt; 2 || !BasitAsalMi(p)) return false;
+
+            BigInteger mersenne = (BigInteger.One &lt;&lt; p) - 1;
+            BigInteger s = 4;
+
+            for (int i = 1; i &lt;= p - 2; i++)
+            {
+                s = ((s * s) - 2) % mersenne;
+            }
+
+            return s == 0;
+        }
+
+        private bool BasitAsalMi(int n)
+        {
+            for (int i = 2; i * i &lt;= n; i++)
+                if (n % i == 0) return false;
+            return true;
+        }
+    }
+
+    class Program
+    {
+        static void Main()
+        {
+            var ll = new LucasLehmerTesti();
+            int p = 31; // M_31 = 2147483647
+            Console.WriteLine($"2^{p} - 1 Mersenne Asalı mı?: {ll.MersenneAsalMi(p)}");
+        }
+    }
+}</pre>
+  </div>
+</div>
+<script>
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.panel').forEach((p, idx) => p.classList.toggle('active', idx === i));
+}
+function isSmallPrime(n) {
+  if (n < 2) return false;
+  for (let i = 2; i * i <= n; i++) if (n % i === 0) return false;
+  return true;
+}
+function testEt() {
+  const p = parseInt(document.getElementById('pval').value);
+  const tbody = document.getElementById('tablo');
+  const sDiv = document.getElementById('sonuc');
+  tbody.innerHTML = '';
+
+  if (!isSmallPrime(p)) {
+    sDiv.className = 'res no';
+    sDiv.textContent = `HATA: Üs olan p = ${p} asal değildir. Mersenne sayısının asal olması için p mutlaka asal olmalıdır.`;
+    return;
+  }
+  const M = (1n << BigInt(p)) - 1n;
+  if (p === 2) {
+    sDiv.className = 'res ok';
+    sDiv.textContent = `M_2 = 3 sayısı deterministik olarak ASALDIR.`;
+    return;
+  }
+  let s = 4n;
+  tbody.innerHTML += `<tr><td>0 (Başlangıç)</td><td>s<sub>0</sub> = 4</td><td>4</td></tr>`;
+  for (let i = 1; i <= p - 2; i++) {
+    const prev = s;
+    s = (s * s - 2n) % M;
+    tbody.innerHTML += `<tr><td>${i}</td><td>(${prev}&sup2; - 2) mod ${M}</td><td><b>${s}</b></td></tr>`;
+  }
+  const asal = (s === 0n);
+  sDiv.className = 'res ' + (asal ? 'ok' : 'no');
+  sDiv.innerHTML = `M<sub>${p}</sub> = ${M} &rarr; s<sub>${p-2}</sub> = ${s} olduğundan sayı <b>${asal ? 'KESİNLİKLE MERSENNE ASALIDIR' : 'BİLEŞİKTİR'}</b>.`;
+}
+testEt();
+</script>
+</body>
+</html>
